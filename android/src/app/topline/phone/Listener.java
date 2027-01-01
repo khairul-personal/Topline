@@ -40,7 +40,7 @@ public class Listener extends NotificationListenerService implements Island.Host
     private final Map<String, String> last = new HashMap<>();
     private final Map<MediaController, MediaController.Callback> players = new HashMap<>();
     private final Map<String, Island.Item> lives = new LinkedHashMap<>(); // timer, stopwatch, recorder
-    private Island.Item message;
+    private Island.Item message, writing; // writing: the message that gets a reply now
     private Island.Flash flash;
     private Island.Tune tune;
     private final Island.Status now = new Island.Status();
@@ -183,10 +183,31 @@ public class Listener extends NotificationListenerService implements Island.Host
         try { windows.updateViewLayout(island, place); } catch (Exception e) { }
     }
 
-    @Override public void swiped() { message = null; flash = null; open = false; draw(); }
+    @Override public void swiped() { message = null; writing = null; flash = null; open = false; draw(); }
+    @Override public void reply(Island.Item i, String words) {
+        if (words == null) { writing = i; message = null; open = false; draw(); return; }
+        writing = null;
+        boolean sent = false;
+        try {
+            Bundle b = new Bundle();
+            for (RemoteInput r : i.words) b.putCharSequence(r.getResultKey(), words);
+            Intent t = new Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+            RemoteInput.addResultsToIntent(i.words, t, b);
+            i.reply.send(this, 0, t);
+            sent = true;
+        } catch (PendingIntent.CanceledException e) { }
+        flash(new Island.Flash(R.drawable.bell, sent ? "Reply" : "Not sent", sent ? "Sent" : "Open app", sent ? Island.GREEN : Island.RED));
+    }
+    /** The keyboard only comes to a window that can have the focus. */
+    private void focus(boolean on) {
+        int f = on ? place.flags & ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE : place.flags | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        if (f == place.flags) return;
+        place.flags = f;
+        try { windows.updateViewLayout(island, place); } catch (Exception e) { }
+    }
     @Override public void clear() { cancelAllNotifications(); open = false; draw(); }
     @Override public void pick(Island.Item i) { send(i.open); if (i.open != null) cancelNotification(i.key); open = false; draw(); }
-    @Override public void outside() { if (open) { open = false; draw(); } }
+    @Override public void outside() { if (open) { open = false; draw(); } } // while writing, the keyboard is outside too
 
     private final Runnable shut = () -> { message = null; open = false; draw(); };
 
@@ -199,8 +220,12 @@ public class Listener extends NotificationListenerService implements Island.Host
         for (Island.Item c : calls.values()) if (c.rings()) ring = c; else call = c;
         for (Island.Item l : lives.values()) live = l;
         wake(ring != null);
+        boolean busy = !calls.isEmpty() || SystemClock.elapsedRealtime() < answered;
+        if (!busy) front = seen = false;
+        if (Screen.live != null) { Screen.live.listen(busy); if (front && !open) call = null; } // the call screen is open: nothing to add
         boolean music = tune != null && (tune.playing || open);
-        boolean idle = ring == null && message == null && flash == null && !open;
+        boolean idle = ring == null && message == null && writing == null && flash == null && !open;
+        focus(writing != null && ring == null);
         island.setVisibility(wideScreen && idle ? View.GONE : View.VISIBLE); // out of the way of videos and games
         now.time = new java.text.SimpleDateFormat(DateFormat.is24HourFormat(this) ? "H:mm" : "h:mm", Locale.ENGLISH).format(new Date());
         now.locked = locked();
@@ -209,18 +234,50 @@ public class Listener extends NotificationListenerService implements Island.Host
         StringBuilder more = new StringBuilder(now.battery + "," + now.charging + "," + Calendar.getInstance().get(Calendar.DAY_OF_YEAR));
         if (!open) more.setLength(0);
         if (open) for (Island.Item n : now.notes) more.append(n.key).append(n.title).append(n.text);
-        String key = ring != null ? "r" + ring.key + ring.title : message != null ? "m" + System.identityHashCode(message) : flash != null && !open ? "f" + System.identityHashCode(flash)
+        String key = ring != null ? "r" + ring.key + ring.title : writing != null ? "w" + writing.key : message != null ? "m" + System.identityHashCode(message) : flash != null && !open ? "f" + System.identityHashCode(flash)
             : (open ? "o" : "c") + (call != null ? "k" + call.key + call.since + call.names : live != null ? "l" + live.key + live.since + live.down + live.names : music ? "t" + tune.title + tune.artist + tune.playing + tune.length + (tune.art != null) : "") + more;
         if (key.equals(shown)) return;
         shown = key;
         final Island.Item r = ring, c = call != null ? call : live, m = message;
-        if (r != null) island.ringing(r, () -> { send(r.answer); calls.remove(r.key); draw(); }, () -> { send(r.decline); calls.remove(r.key); draw(); });
-        else if (m != null) island.message(m, v -> { send(m.open); message = null; draw(); });
+        if (r != null) island.ringing(r, () -> answer(r), () -> { send(r.decline); calls.remove(r.key); draw(); });
+        else if (writing != null) island.writing(writing);
+        else if (m != null) island.message(m, v -> { send(m.open); if (m.open != null) cancelNotification(m.key); message = null; draw(); });
         else if (flash != null && !open) island.flash(flash);
         else if (!open) island.closed(now, music ? tune : null, call, live, v -> { open = true; gather(); stay(now.notes.isEmpty() ? 7000 : 12000); draw(); });
         else if (c != null) island.talking(c, p -> { send(p); stay(4000); }, v -> { send(c.open); open = false; draw(); });
         else if (music) island.music(tune, now);
         else island.widgets(now);
+    }
+
+    private static final Pattern CALLING = Pattern.compile("voip|incall|callactivity|callscreen", Pattern.CASE_INSENSITIVE);
+    private final Set<String> screens = new HashSet<>(Arrays.asList("com.whatsapp", "com.whatsapp.w4b")); // apps with a call screen of their own
+    private boolean front, seen; // the call screen is open; it was open during this call
+    private long answered;
+
+    private void answer(Island.Item r) {
+        answered = SystemClock.elapsedRealtime() + 15000;
+        send(r.answer);
+        calls.remove(r.key);
+        draw();
+        main.postDelayed(() -> { // most apps open their call screen themselves
+            if (seen || locked() || Screen.live == null) return;
+            for (Island.Item c : calls.values()) if (!c.rings() && c.from.equals(r.from)) { send(c.open); return; }
+        }, 1800);
+        main.postDelayed(this::draw, 15500);
+    }
+
+    /** During a call only: another window came to the front. */
+    void window(String from, String name) {
+        String caller = "";
+        for (Island.Item c : calls.values()) caller = c.from;
+        if (CALLING.matcher(name).find()) { screens.add(from); front = seen = true; }
+        else if (from.equals(caller)) { if (name.startsWith("android.")) return; front = !screens.contains(from); if (front) seen = true; }
+        else {
+            String keys = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+            if (from.isEmpty() || from.equals("android") || from.equals("com.android.systemui") || from.equals(getPackageName()) || keys != null && keys.startsWith(from + "/")) return;
+            front = false;
+        }
+        draw();
     }
 
     private PowerManager.WakeLock light;
@@ -264,6 +321,7 @@ public class Listener extends NotificationListenerService implements Island.Host
         Bundle x = n.extras;
         Island.Item i = new Island.Item();
         i.key = s.getKey();
+        i.from = s.getPackageName();
         i.title = plain(x.getCharSequence(Notification.EXTRA_TITLE));
         i.text = plain(x.getCharSequence(Notification.EXTRA_TEXT)).replace('\n', ' ');
         i.open = n.contentIntent;
@@ -276,9 +334,14 @@ public class Listener extends NotificationListenerService implements Island.Host
             i.down = n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN);
             if (n.actions != null) for (Notification.Action a : n.actions) if (a.actionIntent != null && a.title != null) { i.names.add(plain(a.title)); i.others.add(a.actionIntent); }
         }
+        if (!isCall(n) && n.actions != null && !locked()) for (Notification.Action a : n.actions) { // a reply that can be typed
+            RemoteInput[] w = a.getRemoteInputs();
+            if (i.reply != null || a.actionIntent == null || w == null) continue;
+            for (RemoteInput r : w) if (r.getAllowFreeFormInput()) { i.reply = a.actionIntent; i.words = w; }
+        }
         if (isCall(n)) {
             i.video = (i.text + i.title).toLowerCase(Locale.ROOT).contains("video");
-            i.since = n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.when > 0 && n.when <= System.currentTimeMillis() ? n.when : s.getPostTime();
+            i.since = n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.when > 0 && n.when <= System.currentTimeMillis() ? n.when : 0; // 0: nobody has answered yet, or the app does not say
             if (n.actions != null) for (Notification.Action a : n.actions) {
                 String t = plain(a.title);
                 if (a.actionIntent == null || t.isEmpty()) continue;
@@ -336,6 +399,9 @@ public class Listener extends NotificationListenerService implements Island.Host
             Island.Item i = read(s), old = calls.get(s.getKey());
             if (i.answer == null && i.hang == null && !s.isOngoing()) { calls.remove(s.getKey()); draw(); return; } // a missed call is a message
             if (old != null && !old.rings() && !n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) i.since = old.since;
+            if (i.rings() && old == null && SystemClock.elapsedRealtime() < answered - 11000) return; // just answered: this is the last of the ringing
+            if (i.rings() && old == null) front = seen = false;
+            else if (!i.rings() && old == null) front = true; // you called, or answered in the island: the call screen is there or on its way
             calls.put(s.getKey(), i);
             draw();
             return;
@@ -358,7 +424,8 @@ public class Listener extends NotificationListenerService implements Island.Host
     @Override public void onNotificationRemoved(StatusBarNotification s) {
         last.remove(s.getKey());
         recount();
-        boolean gone = calls.remove(s.getKey()) != null | lives.remove(s.getKey()) != null;
+        boolean ended = calls.remove(s.getKey()) != null, gone = ended | lives.remove(s.getKey()) != null;
+        if (ended) open = false; // it was open for the call
         if (message != null && message.key.equals(s.getKey())) { message = null; gone = true; } // read on the phone
         if (gone) draw();
     }
@@ -496,5 +563,5 @@ public class Listener extends NotificationListenerService implements Island.Host
             draw();
         }
     };
-    private final BroadcastReceiver time = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { open = false; message = null; } draw(); } };
+    private final BroadcastReceiver time = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { open = false; message = null; writing = null; } draw(); } };
 }

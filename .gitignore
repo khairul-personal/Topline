@@ -11,5 +11,6 @@ old/
 
 # the phone app, made by its build
 android/out/
+android/tester/out/
 *.jks
 *.key.txt

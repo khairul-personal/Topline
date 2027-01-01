@@ -17,9 +17,10 @@ class Island extends FrameLayout {
 
     /** A message or a call. */
     static class Item {
-        String key = "", app = "", title = "", text = "";
+        String key = "", from = "", app = "", title = "", text = "";
         Drawable picture;
-        PendingIntent open, answer, decline, hang;
+        PendingIntent open, answer, decline, hang, reply;
+        android.app.RemoteInput[] words; // what the app wants to hear in a reply
         boolean video, down; // down: it counts to zero
         long since;
         final List<String> names = new ArrayList<>();
@@ -51,6 +52,7 @@ class Island extends FrameLayout {
         void size(int w, int h);
         void swiped();
         void outside();
+        void reply(Item i, String words); // null: begin to write
     }
 
     final float d;
@@ -274,14 +276,54 @@ class Island extends FrameLayout {
         LinearLayout row = row();
         row.addView(picture(m.picture, 34, 17));
         row.addView(two(m.title.isEmpty() ? m.app : m.title, m.text), grow(11, 4));
+        if (m.reply != null) { View r = pill("Reply", soft, () -> host.reply(m, null)); r.setLayoutParams(new LinearLayout.LayoutParams(dp(68), dp(34))); row.addView(r); }
         row.setOnClickListener(tap);
         show(row, wide(), bar + dp(52));
+    }
+
+    /** Writing an answer. */
+    void writing(Item m) {
+        LinearLayout all = column(), top = line(), low = line();
+        top.addView(picture(m.picture, 34, 17));
+        top.addView(two(m.title.isEmpty() ? m.app : m.title, m.text), grow(11, 4));
+        all.addView(top, new LinearLayout.LayoutParams(-1, dp(44)));
+        final EditText e = new EditText(getContext());
+        e.setTextColor(ink);
+        e.setHintTextColor(grey);
+        e.setHint("Reply");
+        e.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15);
+        e.setTypeface(Signs.face(400));
+        e.setSingleLine();
+        e.setPadding(dp(14), 0, dp(14), 0);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | android.text.InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
+        e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(19));
+        g.setColor(soft);
+        e.setBackground(g);
+        final Runnable send = () -> { String s = e.getText().toString().trim(); if (!s.isEmpty()) host.reply(m, s); };
+        e.setOnEditorActionListener((v, id, k) -> { send.run(); return true; });
+        low.addView(e, new LinearLayout.LayoutParams(0, dp(38), 1));
+        View b = pill("Send", GREEN, send);
+        ((TextView) b).setTextColor(Color.WHITE);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(68), dp(38));
+        p.leftMargin = dp(8);
+        b.setLayoutParams(p);
+        low.addView(b);
+        all.addView(low, new LinearLayout.LayoutParams(-1, dp(50)));
+        show(all, wide(), bar + dp(106));
+        e.requestFocus();
+        e.postDelayed(() -> { if (e.isAttachedToWindow()) ((android.view.inputmethod.InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(e, 0); }, 350);
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) { if (e.getAction() == KeyEvent.ACTION_UP) host.swiped(); return true; }
+        return super.dispatchKeyEvent(e);
     }
 
     void ringing(Item c, Runnable answer, Runnable decline) {
         LinearLayout row = row();
         row.addView(picture(c.picture, 42, 21));
-        row.addView(two(c.title.isEmpty() ? c.app : c.title, (c.app + (c.video ? " video call" : " call")).trim()), grow(11, 8));
+        row.addView(two(c.title.isEmpty() ? c.app : c.title, (c.app.isEmpty() ? "Incoming" : c.app) + (c.video ? " video call" : " call")), grow(11, 8));
         row.addView(round(R.drawable.end, RED, 42, decline));
         View green = round(R.drawable.call, GREEN, 42, answer);
         ((LinearLayout.LayoutParams) green.getLayoutParams()).leftMargin = dp(12);
@@ -372,6 +414,7 @@ class Island extends FrameLayout {
     }
 
     private View clock(Item i, float size, int colour) {
+        if (i.since <= 0) return text("Call", size, colour, true); // not answered yet: no time
         Chronometer c = new Chronometer(getContext());
         c.setTextColor(colour);
         c.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, size);

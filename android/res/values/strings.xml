@@ -1,3 +1,3 @@
 <resources>
-    <string name="screen">Lets the island be touched everywhere and show on the lock screen. It cannot read your screen or what you type.</string>
+    <string name="screen">Lets the island be touched everywhere and show on the lock screen. During a call it also notices which app is in front, so that the island can step aside. It cannot read your screen or what you type.</string>
 </resources>

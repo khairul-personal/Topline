@@ -1,8 +1,14 @@
 # Topline
 
-A small black "island" at the top of the Windows 11 screen, in the style of the iPhone and MacBook notch. It is written in C# with WPF and needs no extra packages: it is built with the compiler that comes with Windows.
+A Dynamic Island for **Android** and **Windows 11**: messages, calls and music in one small pill at the top of the screen. No ads, no account, no internet permission on the phone.
 
-There is also a [phone version for Android](#phone-version-android).
+![Topline on a phone: a message arrives, gets a reply, and a call is answered](docs/demo.gif)
+
+**[Download for Android](https://github.com/khairul-personal/Topline/releases)** (test version) · [Phone version](#phone-version-android) · [Windows version](#windows-version)
+
+## Windows version
+
+A small black "island" at the top of the Windows 11 screen, in the style of the iPhone and MacBook notch. It is written in C# with WPF and needs no extra packages: it is built with the compiler that comes with Windows.
 
 ## What it does
 
@@ -67,11 +73,15 @@ Everything stays on your computer. Two files are made next to the program, and G
 The `android` folder holds a separate app for Android phones, written in Java without extra packages.
 
 - **Hidden in the camera:** the pill stays out of sight and springs out of the front camera when something happens.
-- **Messages and calls:** new messages open in the pill. Calls show Answer and Decline, and then the running time and End call.
+- **Messages:** new messages open in the pill, and you can **reply** right there when the app allows it.
+- **Calls:** they show Answer and Decline. After that the pill steps aside for the call screen, and comes back with the running time and End call when you go to another app.
 - **Music, timers and small alerts:** charging, low battery, torch, silent mode and headphones.
 - **Top signs:** time, mobile network, Wi-Fi and battery in the style of the iPhone.
 - **Colour:** white in the dark theme and black in the light theme, or always black.
 - **Lock screen:** the pill shows there too, with the text of messages hidden.
+- **Light on the phone:** while nothing happens it draws nothing and uses almost no processor time.
+
+<img src="docs/light.png" alt="The black pill in the light theme: a message, a call, music and a timer" width="420">
 
 ### Build and install
 
@@ -83,7 +93,7 @@ powershell -ExecutionPolicy Bypass -File .\android\build.ps1
 
 This makes `android\out\Topline.apk`. The first build also makes a signing key in the tools folder. Keep that key: updates need the same one.
 
-Install the file on the phone, open Topline and turn on its switches: display over other apps, notification access and accessibility. Accessibility only lets the pill lie above the status bar and on the lock screen; the app does not read the screen.
+Install the file on the phone, open Topline and turn on its switches: display over other apps, notification access and accessibility. Accessibility only lets the pill lie above the status bar and on the lock screen; the app does not read the screen. Only during a call it notices which app is in front, so that the pill can step aside.
 
 To hide the phone's own top icons, or bring them back, connect the phone with USB debugging on:
 
@@ -97,7 +107,8 @@ powershell -ExecutionPolicy Bypass -File .\android\phone-icons.ps1 show
 ### Good to know
 
 - It is built for Android 8 and newer, but was only tried on one phone: an Infinix with Android 13 and a camera in the middle of the screen.
-- Messages and WhatsApp calls were tried. Music, torch, silent mode, headphones and timers have not been tested on a phone yet.
+- Tried with real WhatsApp calls, and with the small test app in `android/tester`, which pretends to be a caller, a chat, a music player and a timer. Headphones, silent mode and a restart of the phone have not been tested yet.
+- The pill sits in the middle of the screen, so it suits phones with the camera in the middle.
 - To stop WhatsApp's own call pop-up, turn off **Banners** for its call notifications in the phone's settings.
 - The app has no internet permission, so it cannot send anything from the phone.
 

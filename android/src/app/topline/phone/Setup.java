@@ -45,6 +45,7 @@ public class Setup extends Activity {
             @Override public void size(int w, int h) { }
             @Override public void swiped() { rest(); }
             @Override public void outside() { }
+            @Override public void reply(Island.Item i, String words) { }
             @Override public void clear() { rest(); }
             @Override public void pick(Island.Item i) { rest(); }
         }) { @Override int wide() { return getResources().getDisplayMetrics().widthPixels - dp(76); } };
