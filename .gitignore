@@ -1,0 +1,10 @@
+# made by the build
+TopIsland.exe
+
+# personal: settings and logs
+settings.txt
+presses.txt
+errors.txt
+
+# older versions kept on this computer
+old/
