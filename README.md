@@ -61,3 +61,7 @@ Everything stays on your computer. Two files are made next to the program, and G
 | `Live.cs`, `Ears.cs` | Which app uses the microphone or camera, and sound |
 | `Here.cs` | Which app or browser tab is in front |
 | `Parts.cs`, `Look.cs`, `More.cs` | Building blocks, looks and extras |
+
+## License
+
+[MIT](LICENSE)
