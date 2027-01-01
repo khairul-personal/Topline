@@ -2,6 +2,8 @@
 
 A small black "island" at the top of the Windows 11 screen, in the style of the iPhone and MacBook notch. It is written in C# with WPF and needs no extra packages: it is built with the compiler that comes with Windows.
 
+There is also a [phone version for Android](#phone-version-android).
+
 ## What it does
 
 - **Closed notch:** day, time and a small battery ring.
@@ -59,6 +61,45 @@ Everything stays on your computer. Two files are made next to the program, and G
 | `Live.cs`, `Ears.cs` | Which app uses the microphone or camera, and sound |
 | `Here.cs` | Which app or browser tab is in front |
 | `Parts.cs`, `Look.cs`, `More.cs` | Building blocks, looks and extras |
+
+## Phone version (Android)
+
+The `android` folder holds a separate app for Android phones, written in Java without extra packages.
+
+- **Hidden in the camera:** the pill stays out of sight and springs out of the front camera when something happens.
+- **Messages and calls:** new messages open in the pill. Calls show Answer and Decline, and then the running time and End call.
+- **Music, timers and small alerts:** charging, low battery, torch, silent mode and headphones.
+- **Top signs:** time, mobile network, Wi-Fi and battery in the style of the iPhone.
+- **Colour:** white in the dark theme and black in the light theme, or always black.
+- **Lock screen:** the pill shows there too, with the text of messages hidden.
+
+### Build and install
+
+You need a JDK, the Android build-tools, an Android platform and platform-tools, all unpacked under one folder. The scripts look in `AndroidTools` in your user folder; use `-Tools` for another place.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\android\build.ps1
+```
+
+This makes `android\out\Topline.apk`. The first build also makes a signing key in the tools folder. Keep that key: updates need the same one.
+
+Install the file on the phone, open Topline and turn on its switches: display over other apps, notification access and accessibility. Accessibility only lets the pill lie above the status bar and on the lock screen; the app does not read the screen.
+
+To hide the phone's own top icons, or bring them back, connect the phone with USB debugging on:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\android\phone-icons.ps1 hide
+powershell -ExecutionPolicy Bypass -File .\android\phone-icons.ps1 show
+```
+
+`show` sets these options back to their usual values. Part of `hide` is forgotten when the phone restarts, so run it again then.
+
+### Good to know
+
+- It is built for Android 8 and newer, but was only tried on one phone: an Infinix with Android 13 and a camera in the middle of the screen.
+- Messages and WhatsApp calls were tried. Music, torch, silent mode, headphones and timers have not been tested on a phone yet.
+- To stop WhatsApp's own call pop-up, turn off **Banners** for its call notifications in the phone's settings.
+- The app has no internet permission, so it cannot send anything from the phone.
 
 ## License
 

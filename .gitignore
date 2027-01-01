@@ -8,3 +8,8 @@ errors.txt
 
 # older versions kept on this computer
 old/
+
+# the phone app, made by its build
+android/out/
+*.jks
+*.key.txt
