@@ -13,7 +13,7 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
-    <application android:label="Topline" android:icon="@mipmap/ic" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+    <application android:name=".Log" android:label="Topline" android:icon="@mipmap/ic" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".Setup" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

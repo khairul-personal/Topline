@@ -17,7 +17,7 @@ class Island extends FrameLayout {
 
     /** A message or a call. */
     static class Item {
-        String key = "", from = "", app = "", title = "", text = "";
+        String key = "", from = "", app = "", title = "", text = "", typed = "";
         Drawable picture;
         PendingIntent open, answer, decline, hang, reply;
         android.app.RemoteInput[] words; // what the app wants to hear in a reply
@@ -65,7 +65,8 @@ class Island extends FrameLayout {
     private final GestureDetector hand;
     private float w, h, fastW, fastH, press = 1, toPress = 1, fastPress, age;
     private int toW, toH, tall, broad, wait; // broad and tall: where it listens, also when nothing is drawn
-    private long before;
+    private long before, began;
+    private int frames, late, worst;
     private boolean moving, opens, held;
     private View now, old;
 
@@ -132,13 +133,14 @@ class Island extends FrameLayout {
         invalidate();
     }
 
-    private void move() { if (moving) return; moving = true; before = 0; Choreographer.getInstance().postFrameCallback(frame); }
+    private void move() { if (moving) return; moving = true; before = 0; frames = late = worst = 0; began = SystemClock.uptimeMillis(); Choreographer.getInstance().postFrameCallback(frame); }
     private final Choreographer.FrameCallback frame = this::step;
 
     /** A real spring: it keeps its speed when something new happens on the way, and a busy phone makes it slower, never jump. */
     private void step(long time) {
         if (!moving) return;
         if (wait > 0) { wait--; Choreographer.getInstance().postFrameCallback(frame); return; }
+        if (before != 0) { int ms = (int) ((time - before) / 1000000); frames++; if (ms > 34) late++; worst = Math.max(worst, ms); }
         float t = before == 0 ? 1 / 60f : Math.min((time - before) / 1e9f, 0.022f);
         before = time;
         age += t;
@@ -154,7 +156,7 @@ class Island extends FrameLayout {
         if (now != null && now.getAlpha() < 1) { float a = Math.max(0, Math.min(1, (age - 0.08f) / 0.20f)); a = a * (2 - a); now.setAlpha(a); now.setScaleX(0.82f + 0.18f * a); now.setScaleY(0.82f + 0.18f * a); }
         invalidate();
         boolean still = Math.abs(w - toW) < 0.6f && Math.abs(h - toH) < 0.6f && Math.abs(fastW) < 12 && Math.abs(fastH) < 12 && Math.abs(press - toPress) < 0.002f && Math.abs(fastPress) < 0.02f && age > 0.3f;
-        if (still) { moving = false; w = toW; h = toH; fastW = fastH = fastPress = 0; press = toPress; rest(); }
+        if (still) { moving = false; w = toW; h = toH; fastW = fastH = fastPress = 0; press = toPress; rest(); if (late > 4 || worst > 120) Log.add("SLOW movement to " + Math.round(toW / d) + "x" + Math.round(toH / d) + ": " + frames + " pictures in " + (SystemClock.uptimeMillis() - began) + " ms, " + late + " late, worst " + worst + " ms"); }
         else Choreographer.getInstance().postFrameCallback(frame);
     }
 
@@ -301,6 +303,13 @@ class Island extends FrameLayout {
         g.setCornerRadius(dp(19));
         g.setColor(soft);
         e.setBackground(g);
+        e.setText(m.typed);
+        e.setSelection(m.typed.length());
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { m.typed = s.toString(); }
+            @Override public void afterTextChanged(android.text.Editable s) { }
+        });
         final Runnable send = () -> { String s = e.getText().toString().trim(); if (!s.isEmpty()) host.reply(m, s); };
         e.setOnEditorActionListener((v, id, k) -> { send.run(); return true; });
         low.addView(e, new LinearLayout.LayoutParams(0, dp(38), 1));

@@ -12,7 +12,7 @@ import android.view.accessibility.AccessibilityEvent;
 public class Screen extends AccessibilityService {
     static Screen live;
 
-    @Override protected void onServiceConnected() { live = this; if (Listener.live != null) Listener.live.again(); }
+    @Override protected void onServiceConnected() { live = this; Log.add("switch 3 connected"); if (Listener.live != null) Listener.live.again(); }
     @Override public boolean onUnbind(Intent i) { end(); return false; }
     @Override public void onDestroy() { end(); super.onDestroy(); }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { if (hears && Listener.live != null) Listener.live.window(String.valueOf(e.getPackageName()), String.valueOf(e.getClassName())); }
@@ -32,6 +32,7 @@ public class Screen extends AccessibilityService {
 
     private void end() {
         if (live != this) return;
+        Log.add("switch 3 disconnected");
         if (Listener.live != null) Listener.live.leave();
         live = null;
         if (Listener.live != null) Listener.live.attach();

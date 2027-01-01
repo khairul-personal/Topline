@@ -7,7 +7,7 @@ $aapt = Find-Tool 'aapt2.exe'; $align = Find-Tool 'zipalign.exe'; $jar = Find-To
 $out = "$Project\out"; if (Test-Path $out) { Remove-Item -LiteralPath $out -Recurse -Force }; New-Item -ItemType Directory "$out\gen", "$out\classes", "$out\dex" | Out-Null
 
 & $aapt compile --dir "$Project\res" -o "$out\res.zip"; Assert-Ok 'resources'
-& $aapt link -o "$out\base.apk" -I $jar --manifest "$Project\AndroidManifest.xml" --java "$out\gen" --min-sdk-version 26 --target-sdk-version 33 --version-code 2 --version-name 0.2 "$out\res.zip"; Assert-Ok 'linking'
+& $aapt link -o "$out\base.apk" -I $jar --manifest "$Project\AndroidManifest.xml" --java "$out\gen" --min-sdk-version 26 --target-sdk-version 33 --version-code 3 --version-name 0.3 "$out\res.zip"; Assert-Ok 'linking'
 $src = Get-ChildItem "$Project\src", "$out\gen" -Filter *.java -Recurse | ForEach-Object FullName
 & "$bin\javac.exe" -encoding UTF-8 -source 11 -target 11 -nowarn -Xlint:-options -cp $jar -d "$out\classes" $src; Assert-Ok 'javac'
 $classes = Get-ChildItem "$out\classes" -Filter *.class -Recurse | ForEach-Object FullName

@@ -74,7 +74,7 @@ public class Setup extends Activity {
         steps = new LinearLayout(this);
         steps.setOrientation(LinearLayout.VERTICAL);
         all.addView(steps, top(22));
-        all.addView(text("Topline has no internet permission. Nothing it sees is saved or sent.", 13, Island.GREY, false), top(20));
+        all.addView(text("Topline has no internet permission. Your messages and names are never saved. The problem log stays on this phone unless you share it.", 13, Island.GREY, false), top(20));
         setContentView(scroll);
         rest();
     }
@@ -97,7 +97,35 @@ public class Setup extends Activity {
         r.addView(text(black ? "Black, like iPhone" : "Opposite of theme", 15, Island.ORANGE, true));
         r.setOnClickListener(v -> { getSharedPreferences("look", 0).edit().putBoolean("black", !black).commit(); if (Listener.live != null) Listener.live.again(); recreate(); });
         steps.addView(r, top(10));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(16), dp(16), dp(16));
+        box.setBackground(box(0xFF2C2C2E, 16));
+        LinearLayout head = new LinearLayout(this);
+        head.addView(text("Problem log", 16, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(text(Log.on() ? "On" : "Off", 15, Log.on() ? Island.GREEN : Island.ORANGE, true));
+        head.setOnClickListener(v -> { Log.turn(!Log.on()); onResume(); });
+        box.addView(head);
+        box.addView(text(Log.count("CRASH") + " crashes, " + Log.count("HANG") + " hangs, " + (Log.count("SLOW") + Log.count("ERROR")) + " slow or failed, " + Log.count("REPORT") + " reported by you", 13, Island.GREY, false), top(6));
+        LinearLayout keys = new LinearLayout(this);
+        keys.addView(button("Report", v -> report()), part());
+        keys.addView(button("Show", v -> new AlertDialog.Builder(this).setTitle("Problem log").setMessage(recent()).setPositiveButton("Close", null).show()), part());
+        keys.addView(button("Share", v -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Topline problem log").putExtra(Intent.EXTRA_TEXT, recent()), null))), part());
+        keys.addView(button("Delete", v -> new AlertDialog.Builder(this).setMessage("Delete the problem log?").setNegativeButton("Keep", null).setPositiveButton("Delete", (x, y) -> { Log.clear(); onResume(); }).show()), part());
+        box.addView(keys, top(12));
+        steps.addView(box, top(10));
         if (over && hears) { steps.addView(text("Topline is on. Look at the top of your screen.", 15, Island.GREEN, true), top(14)); if (Listener.live != null) Listener.live.attach(); }
+    }
+
+    private static String recent() { String s = Log.all(); return s.isEmpty() ? "Nothing yet." : s.length() > 60000 ? s.substring(s.length() - 60000) : s; }
+
+    /** The user saw something wrong: keep the state and, if they want, a few words. */
+    private void report() {
+        final String state = Listener.live == null ? "notifications not connected" : Listener.live.state();
+        final EditText e = new EditText(this);
+        e.setHint("What went wrong?");
+        new AlertDialog.Builder(this).setTitle("Report a problem").setMessage("Your words and the last steps are kept on this phone.").setView(e).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", (x, y) -> { Log.add("REPORT " + e.getText().toString().replace((char) 10, (char) 32) + "\n    " + state); main.postDelayed(() -> { if (!isFinishing()) onResume(); }, 300); }).show();
     }
 
     private void go(Intent i) { try { startActivity(i); } catch (ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); } }

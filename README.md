@@ -107,10 +107,11 @@ powershell -ExecutionPolicy Bypass -File .\android\phone-icons.ps1 show
 ### Good to know
 
 - It is built for Android 8 and newer, but was only tried on one phone: an Infinix with Android 13 and a camera in the middle of the screen.
-- Tried with real WhatsApp calls, and with the small test app in `android/tester`, which pretends to be a caller, a chat, a music player and a timer. Headphones, silent mode and a restart of the phone have not been tested yet.
+- Tried with real WhatsApp calls, and with the small test app in `android/tester`, which pretends to be a caller, a chat, a music player and a timer. It starts again by itself after a restart of the phone. Headphones and silent mode have not been tested yet.
 - The pill sits in the middle of the screen, so it suits phones with the camera in the middle.
 - To stop WhatsApp's own call pop-up, turn off **Banners** for its call notifications in the phone's settings.
 - The app has no internet permission, so it cannot send anything from the phone.
+- **Problem log:** the app notes crashes, hangs, slow movements and its last steps, but never messages, names or numbers. It does note which app a call came from, and what you write in a report. The log stays on the phone; you can read, share, delete or turn it off in the app. Please add it when you [report a problem](https://github.com/khairul-personal/Topline/issues).
 
 ## License
 

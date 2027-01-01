@@ -21,7 +21,7 @@ import android.view.*;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** Hears about messages, calls and music from Android and keeps the island on the screen. Nothing is stored or sent. */
+/** Hears about messages, calls and music from Android and keeps the island on the screen. Nothing of it is stored or sent; the problem log only notes what the island did. */
 public class Listener extends NotificationListenerService implements Island.Host {
     static Listener live;
 
@@ -52,6 +52,7 @@ public class Listener extends NotificationListenerService implements Island.Host
     @Override public void onListenerConnected() {
         live = this;
         connected = true;
+        Log.add("notifications connected");
         windows = (WindowManager) getSystemService(WINDOW_SERVICE);
         registerReceiver(power, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         IntentFilter day = new IntentFilter(Intent.ACTION_TIME_TICK);
@@ -90,6 +91,7 @@ public class Listener extends NotificationListenerService implements Island.Host
     private void stop() {
         if (!connected) return;
         connected = false;
+        Log.add("notifications disconnected");
         live = null;
         main.removeCallbacksAndMessages(null);
         dark();
@@ -143,7 +145,7 @@ public class Listener extends NotificationListenerService implements Island.Host
         place.setTitle("Topline");
         if (Build.VERSION.SDK_INT >= 30) { place.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; place.setFitInsetsTypes(0); }
         else if (Build.VERSION.SDK_INT >= 28) place.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-        try { windows.addView(island, place); } catch (Exception e) { detach(); main.postDelayed(this::attach, 5000); return; }
+        try { windows.addView(island, place); } catch (Exception e) { Log.error("window", e); detach(); main.postDelayed(this::attach, 5000); return; }
         shown = "";
         draw();
     }
@@ -195,7 +197,8 @@ public class Listener extends NotificationListenerService implements Island.Host
             RemoteInput.addResultsToIntent(i.words, t, b);
             i.reply.send(this, 0, t);
             sent = true;
-        } catch (PendingIntent.CanceledException e) { }
+        } catch (PendingIntent.CanceledException e) { Log.error("reply", e); }
+        Log.add(sent ? "reply sent" : "reply not sent");
         flash(new Island.Flash(R.drawable.bell, sent ? "Reply" : "Not sent", sent ? "Sent" : "Open app", sent ? Island.GREEN : Island.RED));
     }
     /** The keyboard only comes to a window that can have the focus. */
@@ -215,6 +218,24 @@ public class Listener extends NotificationListenerService implements Island.Host
 
     /** Shows the most important thing. */
     void draw() {
+        long t = SystemClock.uptimeMillis();
+        paint();
+        t = SystemClock.uptimeMillis() - t;
+        if (t > 150) Log.add("HANG: drawing took " + t + " ms");
+    }
+
+    private String did = "";
+    private void note(String s) { if (!s.equals(did)) { did = s; Log.add(s); } }
+
+    /** Everything that helps to find a problem, without anything private. */
+    String state() {
+        return "island " + (island != null) + ", signs " + (signs != null) + ", above the bar " + (Screen.live != null) + ", own signs " + now.full + ", locked " + locked() + ", wide " + wideScreen + ", dark " + Signs.dark(this) + ", open " + open
+            + ", calls " + calls.size() + ", call screen in front " + front + ", timers " + lives.size() + ", music " + (tune != null) + ", message " + (message != null) + ", writing " + (writing != null) + ", battery " + now.battery
+            + ", memory " + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576 + " MB, last: " + did;
+    }
+    @Override protected void dump(java.io.FileDescriptor f, java.io.PrintWriter w, String[] a) { w.println(state()); w.println(Log.all()); } // adb shell dumpsys activity service app.topline.phone/.Listener
+
+    private void paint() {
         if (island == null) return;
         Island.Item ring = null, call = null, live = null;
         for (Island.Item c : calls.values()) if (c.rings()) ring = c; else call = c;
@@ -238,8 +259,9 @@ public class Listener extends NotificationListenerService implements Island.Host
             : (open ? "o" : "c") + (call != null ? "k" + call.key + call.since + call.names : live != null ? "l" + live.key + live.since + live.down + live.names : music ? "t" + tune.title + tune.artist + tune.playing + tune.length + (tune.art != null) : "") + more;
         if (key.equals(shown)) return;
         shown = key;
+        note("shows " + (ring != null ? "ringing, " + ring.from : writing != null ? "writing" : message != null ? "message" : flash != null && !open ? "alert" : (open ? "open" : "closed") + (call != null ? " with a call, " + call.from + (call.since > 0 ? ", counting" : "") : live != null ? " with a timer" : music ? " with music" : "")));
         final Island.Item r = ring, c = call != null ? call : live, m = message;
-        if (r != null) island.ringing(r, () -> answer(r), () -> { send(r.decline); calls.remove(r.key); draw(); });
+        if (r != null) island.ringing(r, () -> answer(r), () -> { Log.add("decline pressed"); send(r.decline); calls.remove(r.key); draw(); });
         else if (writing != null) island.writing(writing);
         else if (m != null) island.message(m, v -> { send(m.open); if (m.open != null) cancelNotification(m.key); message = null; draw(); });
         else if (flash != null && !open) island.flash(flash);
@@ -256,6 +278,7 @@ public class Listener extends NotificationListenerService implements Island.Host
 
     private void answer(Island.Item r) {
         answered = SystemClock.elapsedRealtime() + 15000;
+        Log.add("answer pressed");
         send(r.answer);
         calls.remove(r.key);
         draw();
@@ -300,7 +323,7 @@ public class Listener extends NotificationListenerService implements Island.Host
     private final Runnable over = () -> { flash = null; draw(); };
     private void flash(Island.Flash f) { flash = f; main.removeCallbacks(over); main.postDelayed(over, f.big ? 3200 : 2600); draw(); }
 
-    private void send(PendingIntent p) { if (p != null) try { p.send(); } catch (PendingIntent.CanceledException e) { } }
+    private void send(PendingIntent p) { if (p != null) try { p.send(); } catch (PendingIntent.CanceledException e) { Log.error("button", e); } }
 
     void sample(Island.Item i) { if (i.rings()) { calls.put(i.key, i); main.postDelayed(() -> { calls.remove(i.key); draw(); }, 6000); } else { message = i; stay(5000); } draw(); }
 
