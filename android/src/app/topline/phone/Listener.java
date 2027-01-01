@@ -44,7 +44,7 @@ public class Listener extends NotificationListenerService implements Island.Host
     private Island.Flash flash;
     private Island.Tune tune;
     private final Island.Status now = new Island.Status();
-    private boolean open, wideScreen, connected;
+    private boolean open, other, wideScreen, connected; // other: the circle was opened, not the pill
     private String shown = "";
 
     // ---- beginning and end ----
@@ -138,6 +138,9 @@ public class Listener extends NotificationListenerService implements Island.Host
             ground.addView(feeler, p);
         } catch (Exception e) { feeler = null; }
         island = new Island(home, bar(this), this);
+        android.graphics.Rect eye = eye();
+        if (eye != null) { int x = eye.centerX() - getResources().getDisplayMetrics().widthPixels / 2; island.cam = Math.abs(x) < island.dp(12) ? 0 : x; if (signs != null && island.cam != 0) signs.eye = eye; }
+        Log.add("camera " + (eye == null ? "not known" : eye.toShortString() + (island.cam == 0 ? ", in the middle" : ", aside")));
         place = new WindowManager.LayoutParams(1, 1, kind,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
@@ -153,6 +156,13 @@ public class Listener extends NotificationListenerService implements Island.Host
     /** Starts anew: another place or another colour. */
     void again() { detach(); attach(); }
     void leave() { detach(); }
+
+    /** Where the front camera is, when Android knows it. */
+    @SuppressWarnings("deprecation")
+    private android.graphics.Rect eye() {
+        if (Build.VERSION.SDK_INT < 29) return null;
+        try { DisplayCutout c = ((WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getCutout(); return c == null || c.getBoundingRectTop().isEmpty() ? null : c.getBoundingRectTop(); } catch (Exception e) { return null; }
+    }
 
     private boolean locked() { return ((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked(); }
 
@@ -178,8 +188,9 @@ public class Listener extends NotificationListenerService implements Island.Host
 
     // ---- the window ----
 
-    @Override public void size(int w, int h) {
-        if (island == null || (place.width == w && place.height == h)) return;
+    @Override public void size(int w, int h, int x) {
+        if (island == null || (place.width == w && place.height == h && place.x == x)) return;
+        place.x = x;
         place.width = w;
         place.height = h;
         try { windows.updateViewLayout(island, place); } catch (Exception e) { }
@@ -224,6 +235,8 @@ public class Listener extends NotificationListenerService implements Island.Host
         if (t > 150) Log.add("HANG: drawing took " + t + " ms");
     }
 
+    private void open(boolean second) { open = true; other = second; gather(); stay(now.notes.isEmpty() ? 7000 : 12000); draw(); }
+
     private String did = "";
     private void note(String s) { if (!s.equals(did)) { did = s; Log.add(s); } }
 
@@ -245,6 +258,13 @@ public class Listener extends NotificationListenerService implements Island.Host
         if (!busy) front = seen = false;
         if (Screen.live != null) { Screen.live.listen(busy); if (front && !open) call = null; } // the call screen is open: nothing to add
         boolean music = tune != null && (tune.playing || open);
+        boolean pair = (call != null ? 1 : 0) + (live != null ? 1 : 0) + (music ? 1 : 0) > 1;
+        final boolean two = pair && !open;
+        now.before = open || (call == null && live == null && !music) ? 0 : two ? 68 : 86;
+        now.after = two ? 106 : now.before;
+        if (!open || !pair) other = false;
+        final boolean song = other && !(call != null && live != null); // the circle holds the music
+        if (other && !song) call = null;
         boolean idle = ring == null && message == null && writing == null && flash == null && !open;
         focus(writing != null && ring == null);
         island.setVisibility(wideScreen && idle ? View.GONE : View.VISIBLE); // out of the way of videos and games
@@ -256,17 +276,17 @@ public class Listener extends NotificationListenerService implements Island.Host
         if (!open) more.setLength(0);
         if (open) for (Island.Item n : now.notes) more.append(n.key).append(n.title).append(n.text);
         String key = ring != null ? "r" + ring.key + ring.title : writing != null ? "w" + writing.key : message != null ? "m" + System.identityHashCode(message) : flash != null && !open ? "f" + System.identityHashCode(flash)
-            : (open ? "o" : "c") + (call != null ? "k" + call.key + call.since + call.names : live != null ? "l" + live.key + live.since + live.down + live.names : music ? "t" + tune.title + tune.artist + tune.playing + tune.length + (tune.art != null) : "") + more;
+            : (open ? "o" : "c") + other + (!two ? "" : call != null && live != null ? "+" + live.key : "+" + tune.title + (tune.art != null)) + (call != null ? "k" + call.key + call.since + call.names : live != null ? "l" + live.key + live.since + live.down + live.names : music ? "t" + tune.title + tune.artist + tune.playing + tune.length + (tune.art != null) : "") + more;
         if (key.equals(shown)) return;
         shown = key;
-        note("shows " + (ring != null ? "ringing, " + ring.from : writing != null ? "writing" : message != null ? "message" : flash != null && !open ? "alert" : (open ? "open" : "closed") + (call != null ? " with a call, " + call.from + (call.since > 0 ? ", counting" : "") : live != null ? " with a timer" : music ? " with music" : "")));
+        note("shows " + (ring != null ? "ringing, " + ring.from : writing != null ? "writing" : message != null ? "message" : flash != null && !open ? "alert" : (open ? "open" : "closed") + (two ? ", two at once" : "") + (call != null ? " with a call, " + call.from + (call.since > 0 ? ", counting" : "") : live != null ? " with a timer" : music ? " with music" : "")));
         final Island.Item r = ring, c = call != null ? call : live, m = message;
         if (r != null) island.ringing(r, () -> answer(r), () -> { Log.add("decline pressed"); send(r.decline); calls.remove(r.key); draw(); });
         else if (writing != null) island.writing(writing);
         else if (m != null) island.message(m, v -> { send(m.open); if (m.open != null) cancelNotification(m.key); message = null; draw(); });
         else if (flash != null && !open) island.flash(flash);
-        else if (!open) island.closed(now, music ? tune : null, call, live, v -> { open = true; gather(); stay(now.notes.isEmpty() ? 7000 : 12000); draw(); });
-        else if (c != null) island.talking(c, p -> { send(p); stay(4000); }, v -> { send(c.open); open = false; draw(); });
+        else if (!open) island.closed(now, music ? tune : null, call, live, v -> open(false), v -> open(true));
+        else if (c != null && !song) island.talking(c, p -> { send(p); stay(4000); }, v -> { send(c.open); open = false; draw(); });
         else if (music) island.music(tune, now);
         else island.widgets(now);
     }
@@ -432,6 +452,7 @@ public class Listener extends NotificationListenerService implements Island.Host
         if (isLive(s)) { lives.put(s.getKey(), read(s)); draw(); return; }
         if (lives.remove(s.getKey()) != null) draw();
         if (s.isOngoing() || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || Notification.CATEGORY_TRANSPORT.equals(n.category) || Notification.CATEGORY_PROGRESS.equals(n.category) || Notification.CATEGORY_SERVICE.equals(n.category)) return;
+        if (getSharedPreferences("apps", 0).getBoolean(s.getPackageName(), false)) return; // turned off by the user; calls still come
         Ranking r = new Ranking();
         if (ranks.getRanking(s.getKey(), r) && (r.getImportance() < NotificationManager.IMPORTANCE_DEFAULT || !r.matchesInterruptionFilter())) return; // silent ones, and Do Not Disturb
         Island.Item i = read(s);

@@ -15,6 +15,7 @@ class Signs extends View {
     private Island.Status s = new Island.Status();
     private String seen = "";
     private boolean gone;
+    Rect eye; // a camera in a corner: the signs stay beside it
 
     Signs(Context c) { super(c); d = getResources().getDisplayMetrics().density; }
 
@@ -36,7 +37,7 @@ class Signs extends View {
 
     void set(Island.Status now) {
         s = now;
-        String k = s.time + "," + s.mobile + "," + s.wifi + "," + s.battery + "," + s.charging + "," + s.locked + "," + dark(getContext());
+        String k = s.time + "," + s.mobile + "," + s.wifi + "," + s.battery + "," + s.charging + "," + s.locked + "," + s.before + "," + s.after + "," + dark(getContext());
         if (k.equals(seen)) return; // nothing new: no drawing
         seen = k;
         invalidate();
@@ -62,7 +63,9 @@ class Signs extends View {
         if (gone) return;
         boolean dark = dark(getContext());
         int ink = dark ? Color.WHITE : Color.BLACK, pale = dark ? 0x66FFFFFF : 0x55000000, paper = dark ? Color.BLACK : Color.WHITE;
-        float y = 21 * d, x = getWidth() - (s.locked ? 55 : 20) * d; // the lock screen keeps signs of its own in the corner
+        float y = 21 * d, x = getWidth() - (s.locked ? 55 : 20) * d, clock = 48 * d;
+        float from = s.before == 0 ? getWidth() : getWidth() / 2f - s.before * d, to = s.after == 0 ? 0 : getWidth() / 2f + s.after * d; // where the pill is: a sign it would touch stays away
+        if (eye != null && eye.centerX() > getWidth() * 2 / 3) x = Math.min(x, eye.left - 6 * d); // the lock screen keeps signs of its own in the corner
 
         // time
         p.setStyle(Paint.Style.FILL);
@@ -71,11 +74,14 @@ class Signs extends View {
         p.setTextAlign(Paint.Align.CENTER);
         p.setTypeface(face(600));
         p.setTextSize(16.5f * d);
-        c.drawText(s.time, 48 * d, y + 5.8f * d, p);
+        float half = p.measureText(s.time) / 2;
+        if (eye != null && eye.centerX() < getWidth() / 3) clock = Math.max(clock, eye.right + 4 * d + half);
+        if (clock + half <= from) c.drawText(s.time, clock, y + 5.8f * d, p);
         p.clearShadowLayer();
 
         // battery
         float w = 25 * d, h = 13 * d, nub = 1.6f * d, left = x - nub - 1.2f * d - w;
+        if (left < to) return;
         r.set(left, y - h / 2, left + w, y + h / 2);
         body.reset();
         body.addRoundRect(r, 4.2f * d, 4.2f * d, Path.Direction.CW);
@@ -96,7 +102,7 @@ class Signs extends View {
         // Wi-Fi
         p.setShadowLayer(1.5f * d, 0, 0, dark ? 0x66000000 : 0x66FFFFFF);
         float end = left - 5.5f * d;
-        if (s.wifi >= 0) {
+        if (s.wifi >= 0 && end - 16.5f * d >= to) {
             float ww = 16.5f * d, cx = end - ww / 2, by = y + 5.6f * d;
             for (int i = 0; i < 3; i++) {
                 float a = (i == 0 ? 0 : 3.9f * i + 0.5f) * d, b = (3.9f * (i + 1) - 0.5f) * d;
@@ -110,7 +116,7 @@ class Signs extends View {
             end -= ww + 5 * d;
         }
 
-        if (s.locked) { p.clearShadowLayer(); return; }
+        if (s.locked || end - 17.2f * d < to) { p.clearShadowLayer(); return; }
 
         // mobile network
         float bw = 3.1f * d, step = 4.7f * d, low = y + 5.6f * d;

@@ -42,7 +42,7 @@ public class Setup extends Activity {
         stage.setBackground(g);
         stage.setClipToOutline(true);
         look = new Island(this, dp(36), new Island.Host() {
-            @Override public void size(int w, int h) { }
+            @Override public void size(int w, int h, int x) { }
             @Override public void swiped() { rest(); }
             @Override public void outside() { }
             @Override public void reply(Island.Item i, String words) { }
@@ -97,6 +97,15 @@ public class Setup extends Activity {
         r.addView(text(black ? "Black, like iPhone" : "Opposite of theme", 15, Island.ORANGE, true));
         r.setOnClickListener(v -> { getSharedPreferences("look", 0).edit().putBoolean("black", !black).commit(); if (Listener.live != null) Listener.live.again(); recreate(); });
         steps.addView(r, top(10));
+        LinearLayout apps = new LinearLayout(this);
+        apps.setGravity(Gravity.CENTER_VERTICAL);
+        apps.setPadding(dp(16), dp(16), dp(16), dp(16));
+        apps.setBackground(box(0xFF2C2C2E, 16));
+        int off = getSharedPreferences("apps", 0).getAll().size();
+        apps.addView(text("Apps that open the pill", 16, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
+        apps.addView(text(off == 0 ? "All" : off + " off", 15, Island.ORANGE, true));
+        apps.setOnClickListener(v -> startActivity(new Intent(this, Apps.class)));
+        steps.addView(apps, top(10));
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(16), dp(16), dp(16), dp(16));
@@ -154,7 +163,7 @@ public class Setup extends Activity {
 
     private final Runnable rest = this::rest;
     private void later() { main.removeCallbacks(rest); main.postDelayed(rest, 5000); }
-    private void rest() { look.closed(status(), null, null, null, v -> { look.widgets(status()); later(); }); }
+    private void rest() { look.closed(status(), null, null, null, v -> { look.widgets(status()); later(); }, null); }
     private Island.Status status() { Island.Status s = new Island.Status(); s.battery = level(); return s; }
     private int level() { return ((BatteryManager) getSystemService(BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY); }
 

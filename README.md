@@ -76,6 +76,9 @@ The `android` folder holds a separate app for Android phones, written in Java wi
 - **Messages:** new messages open in the pill, and you can **reply** right there when the app allows it.
 - **Calls:** they show Answer and Decline. After that the pill steps aside for the call screen, and comes back with the running time and End call when you go to another app.
 - **Music, timers and small alerts:** charging, low battery, torch, silent mode and headphones.
+- **Two things at once:** the more important one is in the pill, the other in a small circle beside it. Tap either one to open it.
+- **Your choice of apps:** turn off the apps that may not open the pill. Calls always show.
+- **Camera in the middle or in a corner:** the pill comes out of the real camera. The corner was only tried with a simulated camera on the right.
 - **Top signs:** time, mobile network, Wi-Fi and battery in the style of the iPhone.
 - **Colour:** white in the dark theme and black in the light theme, or always black.
 - **Lock screen:** the pill shows there too, with the text of messages hidden.

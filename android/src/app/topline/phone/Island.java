@@ -40,7 +40,7 @@ class Island extends FrameLayout {
 
     /** What the phone's own top bar would show. full: the phone's own signs are hidden, so the island shows them all. */
     static class Status {
-        boolean full, charging, locked;
+        boolean full, charging, locked; int before, after; // how far the closed pill reaches to both sides of the middle, in dp
         int count, battery = 100, mobile, wifi = -1; // 0 to 4, wifi -1 is off
         String time = "";
         List<Item> notes = new ArrayList<>();
@@ -49,7 +49,7 @@ class Island extends FrameLayout {
     interface Host {
         void clear();
         void pick(Item i);
-        void size(int w, int h);
+        void size(int w, int h, int x);
         void swiped();
         void outside();
         void reply(Item i, String words); // null: begin to write
@@ -67,7 +67,9 @@ class Island extends FrameLayout {
     private int toW, toH, tall, broad, wait; // broad and tall: where it listens, also when nothing is drawn
     private long before, began;
     private int frames, late, worst;
-    private boolean moving, opens, held;
+    private boolean moving, opens, held, pair;
+    private float spot, fastSpot, toSpot; // the circle beside the pill: 0 inside it, 1 on its own
+    int cam; // how far the camera is from the middle of the screen
     private View now, old;
 
     Island(Context c, int bar, Host host) {
@@ -118,18 +120,23 @@ class Island extends FrameLayout {
         toH = height;
         this.tall = tall;
         this.broad = broad;
-        if (w == 0) { w = width; h = height; rest(); return; }
+        toSpot = pair ? 1 : 0;
+        pair = false;
+        if (w == 0) { w = width; h = height; spot = toSpot; rest(); return; }
         v.setAlpha(0);
         age = 0;
-        host.size((int) Math.max(w, broad) + 2 * edge, Math.max((int) Math.max(h, height) + dp(18), tall));
+        room((int) Math.max(w, broad) + 2 * edge, Math.max((int) Math.max(h, height) + dp(18), tall), true);
         wait = 2; // the window gets its size first, or the phone would skip the movement
         move();
     }
 
+    /** With the camera in a corner, the way from there to the middle needs the whole width. */
+    private void room(int wide, int high, boolean goes) { host.size(cam != 0 && goes ? getResources().getDisplayMetrics().widthPixels : wide, high, cam != 0 && !goes && hidden() ? cam : 0); }
+
     private void rest() {
         if (old != null) { removeView(old); old = null; }
         if (now != null) { now.setAlpha(1); now.setScaleX(1); now.setScaleY(1); }
-        host.size(broad + 2 * edge, Math.max(toH, tall));
+        room(broad + 2 * edge, Math.max(toH, tall), false);
         invalidate();
     }
 
@@ -150,13 +157,14 @@ class Island extends FrameLayout {
             float s = t / 5;
             fastW += (k * (toW - w) - drag * fastW) * s; w += fastW * s;
             fastH += (k * (toH - h) - drag * fastH) * s; h += fastH * s;
+            fastSpot += (k * (toSpot - spot) - drag * fastSpot) * s; spot += fastSpot * s;
             fastPress += (quick * quick * (toPress - press) - 1.2f * quick * fastPress) * s; press += fastPress * s;
         }
         if (old != null) { float a = 1 - age / 0.10f; if (a <= 0) { removeView(old); old = null; } else { old.setAlpha(a); old.setScaleX(0.9f + 0.1f * a); old.setScaleY(0.9f + 0.1f * a); } }
         if (now != null && now.getAlpha() < 1) { float a = Math.max(0, Math.min(1, (age - 0.08f) / 0.20f)); a = a * (2 - a); now.setAlpha(a); now.setScaleX(0.82f + 0.18f * a); now.setScaleY(0.82f + 0.18f * a); }
         invalidate();
-        boolean still = Math.abs(w - toW) < 0.6f && Math.abs(h - toH) < 0.6f && Math.abs(fastW) < 12 && Math.abs(fastH) < 12 && Math.abs(press - toPress) < 0.002f && Math.abs(fastPress) < 0.02f && age > 0.3f;
-        if (still) { moving = false; w = toW; h = toH; fastW = fastH = fastPress = 0; press = toPress; rest(); if (late > 4 || worst > 120) Log.add("SLOW movement to " + Math.round(toW / d) + "x" + Math.round(toH / d) + ": " + frames + " pictures in " + (SystemClock.uptimeMillis() - began) + " ms, " + late + " late, worst " + worst + " ms"); }
+        boolean still = Math.abs(w - toW) < 0.6f && Math.abs(h - toH) < 0.6f && Math.abs(fastW) < 12 && Math.abs(fastH) < 12 && Math.abs(spot - toSpot) < 0.01f && Math.abs(fastSpot) < 0.1f && Math.abs(press - toPress) < 0.002f && Math.abs(fastPress) < 0.02f && age > 0.3f;
+        if (still) { moving = false; w = toW; h = toH; fastW = fastH = fastPress = fastSpot = 0; spot = toSpot; press = toPress; rest(); if (late > 4 || worst > 120) Log.add("SLOW movement to " + Math.round(toW / d) + "x" + Math.round(toH / d) + ": " + frames + " pictures in " + (SystemClock.uptimeMillis() - began) + " ms, " + late + " late, worst " + worst + " ms"); }
         else Choreographer.getInstance().postFrameCallback(frame);
     }
 
@@ -164,9 +172,11 @@ class Island extends FrameLayout {
     private void form() {
         float mid = (top + closedHigh()) / 2f, wide = Math.max(w, 1), low = Math.max(h, mid + 1);
         float high = low < closedHigh() ? 2 * mid - low : top; // smaller than the pill: it gathers around the camera
-        float l = (getWidth() - wide) / 2, c = Math.min((low - high) / 2, dp(34));
+        float grown = Math.max(0, Math.min(1, (wide - dp(10)) / dp(106)));
+        float l = getWidth() / 2f + cam * (1 - grown) - wide / 2, c = Math.min((low - high) / 2, dp(34));
         shape.reset();
         shape.addRoundRect(l, high, l + wide, low, c, c, Path.Direction.CW);
+        if (spot > 0.02f) shape.addCircle(l + wide + dp(38) * spot - dp(17), mid, dp(17) * Math.min(spot, 1.1f), Path.Direction.CW);
     }
 
     private boolean small() { return toH <= closedHigh(); }
@@ -200,7 +210,9 @@ class Island extends FrameLayout {
     int reach() { return whole ? closedHigh() + dp(2) : bar + dp(12); } // the phone's own bar takes every touch above its edge, so the pill listens a little below itself
 
     /** Closed: hidden behind the camera, or a pill around it when there is music, a call or a timer. */
-    void closed(Status s, Tune tune, Item call, Item live, OnClickListener tap) {
+    void closed(Status s, Tune tune, Item call, Item live, OnClickListener tap, OnClickListener second) {
+        boolean plays = tune != null && tune.playing;
+        if ((call != null ? 1 : 0) + (live != null ? 1 : 0) + (plays ? 1 : 0) > 1) { two(tune, call, live, tap, second); return; }
         LinearLayout row = line();
         row.setPadding(dp(9), top, dp(11), reach() - closedHigh());
         int width = dp(116);
@@ -227,6 +239,27 @@ class Island extends FrameLayout {
         row.setOnClickListener(tap);
         show(row, width, width, closedHigh(), reach());
     }
+
+    /** Two things at once: the more important one in the pill, the other in a circle beside it. */
+    private void two(Tune tune, Item call, Item live, OnClickListener tap, OnClickListener second) {
+        Drawable art = tune == null || tune.art == null ? null : new BitmapDrawable(getResources(), tune.art);
+        LinearLayout row = line(), pill = line();
+        row.setPadding(dp(49), top, 0, reach() - closedHigh());
+        pill.addView(call != null ? sign(R.drawable.call, green, 15) : picture(live.picture, 22, 11));
+        gap(pill);
+        pill.addView(call != null ? clock(call, 13, green) : clock(live, 13, orange));
+        row.addView(pill, new LinearLayout.LayoutParams(dp(116), -1));
+        FrameLayout circle = new FrameLayout(getContext());
+        circle.addView(call != null && live != null ? picture(live.picture, 24, 12) : picture(art, 24, 12), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        circle.setOnClickListener(second);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(34), dp(34));
+        p.leftMargin = dp(15);
+        row.addView(circle, p);
+        row.setOnClickListener(tap);
+        pair = true;
+        show(row, dp(216), dp(136), closedHigh(), reach());
+    }
+
     /** The waiting notifications, newest first. Returns how high they are. */
     private int notes(LinearLayout all, List<Item> notes) {
         if (notes.isEmpty()) return 0;
