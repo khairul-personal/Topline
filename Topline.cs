@@ -1,14 +1,14 @@
-﻿// TopIsland: a floating glass island at the top centre of the screen.
+﻿// Topline: a floating glass island at the top centre of the screen.
 //   Idle     the time                    (pure black and attached to the top edge, unless Settings says otherwise)
 //   Pointed at   the control centre: sliders, rings, calendar or player, timer, recent messages, buttons
 //   Running      while music, a video, the camera or a call is on, pointing at it shows the controls for that instead
 //   Music    cover and moving bars
 //   Message  grows sideways into one slim line; point at it to read more, click to open the app
-// Settings: right-click the island while it shows something, or start TopIsland.exe again.
+// Settings: right-click the island while it shows something, or start Topline.exe again.
 // No network use. Only the choices made in Settings are saved (settings.txt next to the program).
 // The glass is made from a blurred picture of the screen behind the island. That picture stays in
 // memory only. To keep the island out of its own picture it is left out of all screenshots.
-// Stop it with:  TopIsland.exe --quit     See a sample with:  TopIsland.exe --demo
+// Stop it with:  Topline.exe --quit     See a sample with:  Topline.exe --demo
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -73,11 +73,11 @@ static class Prefs
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public static bool AutoStart
     {
-        get { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("TopIsland") != null; }
+        get { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("Topline") != null; }
         set
         {
             using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
-                if (value) k.SetValue("TopIsland", "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\""); else k.DeleteValue("TopIsland", false);
+                if (value) k.SetValue("Topline", "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\""); else k.DeleteValue("Topline", false);
         }
     }
 }
@@ -431,7 +431,7 @@ class Island : Window
     {
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
         ShowInTaskbar = false; ShowActivated = false; Topmost = true; ResizeMode = ResizeMode.NoResize;
-        Title = "TopIsland"; FontFamily = Ui.Face; Top = 0;
+        Title = "Topline"; FontFamily = Ui.Face; Top = 0;
 
         clock = Ui.Text(13, 1, true);
         clock.HorizontalAlignment = HorizontalAlignment.Center; clock.VerticalAlignment = VerticalAlignment.Top; clock.Margin = new Thickness(0, 6, 0, 0);
@@ -1103,11 +1103,11 @@ class SettingsWindow : Window
     public SettingsWindow(Action changed, Action sample, Action quit)
     {
         this.changed = changed;
-        Title = "TopIsland Settings"; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
+        Title = "Topline Settings"; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight; WindowStartupLocation = WindowStartupLocation.CenterScreen; FontFamily = Ui.Face; UseLayoutRounding = true;
 
         var top = new Grid { Height = 54, Background = Brushes.Transparent, Margin = new Thickness(22, 0, 16, 0) };
-        var name = Ui.Text(16, 1, true); name.Text = "TopIsland"; name.VerticalAlignment = VerticalAlignment.Center; top.Children.Add(name);
+        var name = Ui.Text(16, 1, true); name.Text = "Topline"; name.VerticalAlignment = VerticalAlignment.Center; top.Children.Add(name);
         var x = Ui.Text(11, 0.8, false); x.Text = "\u2715"; x.HorizontalAlignment = HorizontalAlignment.Center; x.VerticalAlignment = VerticalAlignment.Center;
         var close = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = Ui.White(0.1), Child = x, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand };
         close.MouseLeftButtonDown += (s, e) => e.Handled = true; close.MouseLeftButtonUp += (s, e) => Close(); top.Children.Add(close);
@@ -1140,7 +1140,7 @@ class SettingsWindow : Window
         Toggle("Start with Windows", Prefs.AutoStart, on => { try { Prefs.AutoStart = on; } catch { } });
 
         var ends = new Grid { Margin = new Thickness(0, 18, 0, 0) };
-        ends.Children.Add(Button("Show a sample", 0.14, sample, HorizontalAlignment.Left)); ends.Children.Add(Button("Quit TopIsland", 0.07, quit, HorizontalAlignment.Right));
+        ends.Children.Add(Button("Show a sample", 0.14, sample, HorizontalAlignment.Left)); ends.Children.Add(Button("Quit Topline", 0.07, quit, HorizontalAlignment.Right));
         page.Children.Add(ends);
 
         var all = new StackPanel(); all.Children.Add(top);
@@ -1220,10 +1220,10 @@ static class Program
     static void Main(string[] args)
     {
         bool first, made;
-        var quit = new EventWaitHandle(false, EventResetMode.AutoReset, "TopIsland.Quit", out first);
+        var quit = new EventWaitHandle(false, EventResetMode.AutoReset, "Topline.Quit", out first);
         if (args.Contains("--quit")) { if (!first) quit.Set(); return; }
-        var demo = new EventWaitHandle(false, EventResetMode.AutoReset, "TopIsland.Demo", out made);
-        var settings = new EventWaitHandle(false, EventResetMode.AutoReset, "TopIsland.Settings", out made);
+        var demo = new EventWaitHandle(false, EventResetMode.AutoReset, "Topline.Demo", out made);
+        var settings = new EventWaitHandle(false, EventResetMode.AutoReset, "Topline.Settings", out made);
         if (args.Contains("--demo")) demo.Set(); else if (!first || args.Contains("--settings")) settings.Set();
         if (!first) return; // already running
 

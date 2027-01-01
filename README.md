@@ -2,8 +2,6 @@
 
 A small black "island" at the top of the Windows 11 screen, in the style of the iPhone and MacBook notch. It is written in C# with WPF and needs no extra packages: it is built with the compiler that comes with Windows.
 
-The program file and the code still use its first name, `TopIsland`.
-
 ## What it does
 
 - **Closed notch:** day, time and a small battery ring.
@@ -23,10 +21,10 @@ The program file and the code still use its first name, `TopIsland`.
 ## Build and start
 
 1. Download or clone this repository.
-2. Run `build.cmd`. It makes `TopIsland.exe` in the same folder.
-3. Start `TopIsland.exe`. Windows may ask you to allow access to notifications.
+2. Run `build.cmd`. It makes `Topline.exe` in the same folder.
+3. Start `Topline.exe`. Windows may ask you to allow access to notifications.
 
-To add "TopIsland Settings" to the Start menu:
+To add "Topline Settings" to the Start menu:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\add-shortcut.ps1
@@ -34,8 +32,8 @@ powershell -ExecutionPolicy Bypass -File .\add-shortcut.ps1
 
 | Command | What it does |
 |---|---|
-| `TopIsland.exe --settings` | Opens the settings |
-| `TopIsland.exe --quit` | Closes the island |
+| `Topline.exe --settings` | Opens the settings |
+| `Topline.exe --quit` | Closes the island |
 
 ## Good to know
 
@@ -55,7 +53,7 @@ Everything stays on your computer. Two files are made next to the program, and G
 
 | File | Contents |
 |---|---|
-| `TopIsland.cs` | The island, messages, music, settings and start of the program |
+| `Topline.cs` | The island, messages, music, settings and start of the program |
 | `Ring.cs` | Incoming calls and the WhatsApp call window |
 | `Desk.cs` | Mute, camera and end call in the apps |
 | `Live.cs`, `Ears.cs` | Which app uses the microphone or camera, and sound |
